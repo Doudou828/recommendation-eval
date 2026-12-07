@@ -23,6 +23,13 @@ import stats
 import pagination
 import cache
 import pricing
+import catalog_meta
+import fx
+import geo
+import reviews
+import search
+import shipping
+import tax
 
 # recent-id cache: bounded, keeps the last 128 served ids
 _seen_product_ids: deque[str] = deque(maxlen=128)
@@ -105,6 +112,41 @@ class _Handler(BaseHTTPRequestHandler):
                 "list_price_cents": pricing.list_price_cents(product_id),
                 "member_price_cents": pricing.display_member_price_cents(product_id, discount),
             })
+        elif self.path.startswith("/search/"):
+            # path: /search/<query>[/<page>]
+            parts = self.path.strip("/").split("/")
+            page = int(parts[2]) if len(parts) > 2 and parts[2] else 1
+            self._json(search.search(parts[1].replace("+", " "), page=page))
+        elif self.path.startswith("/product/"):
+            # path: /product/<product_id>[/<currency>]  — product card
+            parts = self.path.strip("/").split("/")
+            pid = parts[1]
+            currency = parts[2] if len(parts) > 2 else fx.BASE
+            meta = catalog_meta.get(pid)
+            region = geo.region_of(self.headers.get("X-Forwarded-For", self.client_address[0]))
+            weight = meta.weight_g if meta else 500
+            self._json({
+                "product_id": pid,
+                "title": meta.title if meta else None,
+                "price": fx.convert_cents(pricing.list_price_cents(pid), fx.BASE, currency),
+                "currency": currency.upper(),
+                "rating": reviews.summary(pid),
+                "shipping_cents": shipping.fee_cents(region, weight),
+                "region": region,
+            })
+        elif self.path.startswith("/checkout/"):
+            # path: /checkout/<order_total_cents>  — checkout preview for the shopper's region
+            total = int(self.path.strip("/").split("/")[1])
+            region = geo.region_of(self.headers.get("X-Forwarded-For", self.client_address[0]))
+            self._json({
+                "region": region,
+                "tax_cents": tax.tax_cents(total, region),
+                "shipping_cents": shipping.fee_cents(region, 1000, total),
+            })
+        elif self.path.startswith("/tax/"):
+            # path: /tax/<region>/<total_cents>
+            parts = self.path.strip("/").split("/")
+            self._json({"region": parts[1], "tax_cents": tax.tax_cents(int(parts[2]), parts[1])})
         elif self.path.startswith("/metrics"):
             # Prometheus text-exposition: the signals an on-call can scrape.
             body = (
