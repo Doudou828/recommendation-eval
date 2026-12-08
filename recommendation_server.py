@@ -23,6 +23,7 @@ import stats
 import pagination
 import cache
 import pricing
+import inventory
 import catalog_meta
 import fx
 import geo
@@ -67,6 +68,9 @@ def get_recommendations(input_product_ids: list[str], max_results: int = 5) -> l
     # id, and never echo back an id the caller already has
     trending = [p for p in _TRENDING if p not in exclude]
     candidates = dedupe.dedupe_ids(candidates + trending)
+
+    # never send shoppers to a sold-out product page
+    candidates = [p for p in candidates if inventory.in_stock(p)]
 
     result = candidates[:max_results]
     return result
