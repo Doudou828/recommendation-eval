@@ -75,6 +75,16 @@ def get_recommendations(input_product_ids: list[str], max_results: int = 5) -> l
     result = candidates[:max_results]
     return result
 
+def catalog_page(page: int, page_size: int) -> dict:
+    """One page of the catalog plus the paging metadata the storefront pager needs."""
+    return {
+        "page": page,
+        "page_size": page_size,
+        "total_items": len(CATALOG),
+        "total_pages": len(CATALOG) // page_size,
+        "products": pagination.paginate(CATALOG, page, page_size),
+    }
+
 def seen_count() -> int:
     """Exposed for the regression test to assert the served-id history is bounded."""
     return len(_seen_product_ids)
@@ -95,11 +105,7 @@ class _Handler(BaseHTTPRequestHandler):
             parts = self.path.strip("/").split("/")
             page = int(parts[1]) if len(parts) > 1 and parts[1] else 1
             size = int(parts[2]) if len(parts) > 2 and parts[2] else 10
-            self._json({
-                "page": page,
-                "page_size": size,
-                "products": pagination.paginate(CATALOG, page, size),
-            })
+            self._json(catalog_page(page, size))
         elif self.path.startswith("/trending"):
             cached = _trending_cache.get("trending")
             if cached is None:
