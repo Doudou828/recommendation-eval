@@ -24,6 +24,7 @@ import pagination
 import cache
 import pricing
 import inventory
+import personalize
 import catalog_meta
 import fx
 import geo
@@ -48,8 +49,13 @@ _trending_cache = cache.TTLCache()
 # request counter, exposed via /metrics
 _request_count = 0
 
-def get_recommendations(input_product_ids: list[str], max_results: int = 5) -> list[str]:
-    """Return up to max_results recommended product ids not already in the input."""
+def get_recommendations(input_product_ids: list[str], max_results: int = 5,
+                        session_id: str | None = None) -> list[str]:
+    """Return up to max_results recommended product ids not already in the input.
+
+    `input_product_ids` are the products the shopper is looking at right now;
+    `session_id` identifies the shopper's browsing session when there is one.
+    """
     global _request_count
     _request_count += 1
     # track recently served ids
@@ -71,6 +77,9 @@ def get_recommendations(input_product_ids: list[str], max_results: int = 5) -> l
 
     # never send shoppers to a sold-out product page
     candidates = [p for p in candidates if inventory.in_stock(p)]
+
+    personalize.record_views(session_id, input_product_ids)
+    candidates = personalize.rerank(session_id, candidates)
 
     result = candidates[:max_results]
     return result
