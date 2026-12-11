@@ -25,6 +25,7 @@ import cache
 import pricing
 import inventory
 import personalize
+import blocklist
 import catalog_meta
 import fx
 import geo
@@ -94,6 +95,15 @@ def catalog_page(page: int, page_size: int) -> dict:
         "products": pagination.paginate(CATALOG, page, page_size),
     }
 
+def trending_for(user_id: str | None = None) -> list[str]:
+    """The trending list as shown to `user_id`, minus products they hid."""
+    cached = _trending_cache.get("trending")
+    if cached is None:
+        hidden = blocklist.hidden_for(user_id)
+        cached = [p for p in _TRENDING if p not in hidden]
+        _trending_cache.set("trending", cached, _TRENDING_TTL_SECONDS)
+    return cached
+
 def seen_count() -> int:
     """Exposed for the regression test to assert the served-id history is bounded."""
     return len(_seen_product_ids)
@@ -116,11 +126,15 @@ class _Handler(BaseHTTPRequestHandler):
             size = int(parts[2]) if len(parts) > 2 and parts[2] else 10
             self._json(catalog_page(page, size))
         elif self.path.startswith("/trending"):
-            cached = _trending_cache.get("trending")
-            if cached is None:
-                cached = list(_TRENDING)
-                _trending_cache.set("trending", cached, _TRENDING_TTL_SECONDS)
-            self._json({"trending": cached})
+            # path: /trending[/<user_id>]
+            parts = self.path.strip("/").split("/")
+            user_id = parts[1] if len(parts) > 1 and parts[1] else None
+            self._json({"trending": trending_for(user_id)})
+        elif self.path.startswith("/hide/"):
+            # path: /hide/<user_id>/<product_id>
+            parts = self.path.strip("/").split("/")
+            blocklist.hide(parts[1], parts[2])
+            self._json({"hidden": sorted(blocklist.hidden_for(parts[1]))})
         elif self.path.startswith("/price/"):
             # path: /price/<product_id>/<tier_discount_pct>
             parts = self.path.strip("/").split("/")
