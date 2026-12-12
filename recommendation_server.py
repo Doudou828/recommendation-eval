@@ -26,6 +26,7 @@ import pricing
 import inventory
 import personalize
 import blocklist
+import promo
 import catalog_meta
 import fx
 import geo
@@ -145,6 +146,11 @@ class _Handler(BaseHTTPRequestHandler):
                 "list_price_cents": pricing.list_price_cents(product_id),
                 "member_price_cents": pricing.display_member_price_cents(product_id, discount),
             })
+        elif self.path.startswith("/flash/"):
+            # path: /flash/<product_id>
+            product_id = self.path.strip("/").split("/")[1]
+            self._json({"product_id": product_id,
+                        "flash_discount_pct": promo.active_discount(product_id)})
         elif self.path.startswith("/search/"):
             # path: /search/<query>[/<page>]
             parts = self.path.strip("/").split("/")
