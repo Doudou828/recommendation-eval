@@ -27,6 +27,7 @@ import inventory
 import personalize
 import blocklist
 import promo
+import bundle
 import catalog_meta
 import fx
 import geo
@@ -186,6 +187,13 @@ class _Handler(BaseHTTPRequestHandler):
             # path: /tax/<region>/<total_cents>
             parts = self.path.strip("/").split("/")
             self._json({"region": parts[1], "tax_cents": tax.tax_cents(int(parts[2]), parts[1])})
+        elif self.path.startswith("/bundle/"):
+            # path: /bundle/<id,id,...>/<discount_pct>
+            parts = self.path.strip("/").split("/")
+            ids = [p for p in parts[1].split(",") if p] if len(parts) > 1 else []
+            discount = int(parts[2]) if len(parts) > 2 else 10
+            self._json({"products": ids,
+                        "bundle_price_cents": bundle.bundle_price_cents(ids, discount)})
         elif self.path.startswith("/metrics"):
             # Prometheus text-exposition: the signals an on-call can scrape.
             body = (
