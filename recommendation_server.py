@@ -35,6 +35,7 @@ import reviews
 import search
 import shipping
 import tax
+import popularity
 
 # recent-id cache: bounded, keeps the last 128 served ids
 _seen_product_ids: deque[str] = deque(maxlen=128)
@@ -69,8 +70,7 @@ def get_recommendations(input_product_ids: list[str], max_results: int = 5,
     exclude = set(input_product_ids)
     candidates = [p for p in CATALOG if p not in exclude]
 
-    # popularity score: earlier catalog entries count as more popular
-    scored = [(p, float(len(CATALOG) - CATALOG.index(p))) for p in candidates]
+    scored = [(p, popularity.score(p)) for p in candidates]
     candidates = ranking.rank_by_score(scored)
 
     # merge the merchandising trending ids in; a response must never repeat an
