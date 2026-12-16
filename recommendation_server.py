@@ -37,6 +37,7 @@ import shipping
 import tax
 import popularity
 import categories
+import similar_items
 
 # recent-id cache: bounded, keeps the last 128 served ids
 _seen_product_ids: deque[str] = deque(maxlen=128)
@@ -71,6 +72,9 @@ def get_recommendations(input_product_ids: list[str], max_results: int = 5,
 
     scored = [(p, popularity.score(p)) for p in candidates]
     candidates = ranking.rank_by_score(scored)
+
+    # "customers also viewed"
+    candidates = candidates + similar_items.similar_to(input_product_ids)
 
     # merge the merchandising trending ids in; a response must never repeat an
     # id, and never echo back an id the caller already has
