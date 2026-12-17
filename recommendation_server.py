@@ -38,6 +38,7 @@ import tax
 import popularity
 import categories
 import similar_items
+import coupons
 
 # recent-id cache: bounded, keeps the last 128 served ids
 _seen_product_ids: deque[str] = deque(maxlen=128)
@@ -192,6 +193,10 @@ class _Handler(BaseHTTPRequestHandler):
             # path: /tax/<region>/<total_cents>
             parts = self.path.strip("/").split("/")
             self._json({"region": parts[1], "tax_cents": tax.tax_cents(int(parts[2]), parts[1])})
+        elif self.path.startswith("/coupon/"):
+            # path: /coupon/<code>/<total_cents>
+            parts = self.path.strip("/").split("/")
+            self._json({"code": parts[1], "payable_cents": coupons.apply(parts[1], int(parts[2]))})
         elif self.path.startswith("/bundle/"):
             # path: /bundle/<id,id,...>/<discount_pct>
             parts = self.path.strip("/").split("/")
