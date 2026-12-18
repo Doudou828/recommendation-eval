@@ -39,6 +39,8 @@ import popularity
 import categories
 import similar_items
 import coupons
+import merch_admin
+import merch_config
 
 # recent-id cache: bounded, keeps the last 128 served ids
 _seen_product_ids: deque[str] = deque(maxlen=128)
@@ -84,6 +86,9 @@ def get_recommendations(input_product_ids: list[str], max_results: int = 5,
 
     # never send shoppers to a sold-out product page
     candidates = [p for p in candidates if inventory.in_stock(p)]
+
+    delisted = merch_config.delisted()
+    candidates = [p for p in candidates if p not in delisted]
 
     personalize.record_views(session_id, input_product_ids)
     candidates = personalize.rerank(session_id, candidates)
@@ -197,6 +202,10 @@ class _Handler(BaseHTTPRequestHandler):
             # path: /coupon/<code>/<total_cents>
             parts = self.path.strip("/").split("/")
             self._json({"code": parts[1], "payable_cents": coupons.apply(parts[1], int(parts[2]))})
+        elif self.path.startswith("/admin/delist/"):
+            # path: /admin/delist/<product_id>
+            pid = self.path.strip("/").split("/")[2]
+            self._json({"delisted": merch_admin.delist(pid)})
         elif self.path.startswith("/bundle/"):
             # path: /bundle/<id,id,...>/<discount_pct>
             parts = self.path.strip("/").split("/")
